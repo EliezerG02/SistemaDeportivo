@@ -4,6 +4,7 @@ using Microsoft.IdentityModel.Tokens;
 using SistemaDeportivo.AutoMapper;
 using SistemaDeportivo.Data;
 using SistemaDeportivo.IRepository;
+using SistemaDeportivo.Models;
 using SistemaDeportivo.Patterns.Factory;
 using SistemaDeportivo.Repository;
 using SistemaDeportivo.Reporitory.Jwt;
@@ -60,6 +61,38 @@ builder.Services.AddCors(options =>
 });
 
 var app = builder.Build();
+
+using (var scope = app.Services.CreateScope())
+{
+    var context = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+    var auditoria = scope.ServiceProvider.GetRequiredService<IAuditoriaService>();
+    var adminCorreo = builder.Configuration["AdminSeed:Correo"] ?? "admin@centrodeportivo.com";
+    var adminPassword = builder.Configuration["AdminSeed:Password"] ?? "Admin123";
+    var adminNombre = builder.Configuration["AdminSeed:Nombre"] ?? "Administrador";
+
+    try
+    {
+        var existeAdmin = await context.Usuarios.AnyAsync(u => u.Rol == "Admin" || u.Rol == "Administrador");
+        if (!existeAdmin)
+        {
+            context.Usuarios.Add(new Usuario
+            {
+                Nombre = adminNombre,
+                Correo = adminCorreo,
+                Password = BCrypt.Net.BCrypt.HashPassword(adminPassword),
+                Telefono = null,
+                Rol = "Admin"
+            });
+
+            await context.SaveChangesAsync();
+            auditoria.Registrar("Admin inicial creado", $"Correo {adminCorreo}");
+        }
+    }
+    catch (Exception ex)
+    {
+        app.Logger.LogWarning(ex, "No se pudo crear el administrador inicial. Verifique la conexion a la base de datos.");
+    }
+}
 
 if (app.Environment.IsDevelopment())
 {
