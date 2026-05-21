@@ -1,0 +1,6 @@
+@SistemaDeportivo_HostAddress = http://localhost:5143
+
+GET {{SistemaDeportivo_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###
